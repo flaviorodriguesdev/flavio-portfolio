@@ -1,0 +1,12 @@
+(function(root){
+const blank=()=>({version:1,accounts:[],tx:[],templates:[],budgets:[],reminders:[],categories:['Alimentação','Transportes','Habitação','Saúde','Lazer','Compras','Subscrições','Educação','Outros'],theme:'auto'});
+const cents=n=>Math.round(Number(String(n).replace(',','.'))*100);
+const balance=(s,id)=>s.tx.reduce((a,t)=>a+(t.to===id?t.amount:0)-(t.from===id?t.amount:0),s.accounts.find(x=>x.id===id)?.opening||0);
+const total=s=>s.accounts.reduce((a,x)=>a+balance(s,x.id),0);
+const allocate=(amount,rows)=>{if(!Number.isSafeInteger(amount)||amount<=0||!rows.length)throw Error('Indica um montante positivo e contas.');const weights=rows.map(r=>Math.round(Number(r.percent)*100));if(weights.some(x=>!Number.isFinite(x)||x<0)||weights.reduce((a,b)=>a+b,0)!==10000)throw Error('As percentagens devem somar 100%.');let values=weights.map(w=>Math.floor(amount*w/10000));let left=amount-values.reduce((a,b)=>a+b,0);const order=weights.map((w,i)=>({i,rem:(amount*w)%10000})).sort((a,b)=>b.rem-a.rem);for(let n=0;n<left;n++)values[order[n].i]++;return rows.map((r,i)=>({...r,amount:values[i]}));};
+const dateKey=d=>{const x=new Date(d);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')};
+const advance=(date,freq)=>{let [y,m,d]=date.split('-').map(Number);let x=new Date(y,m-1,d);if(freq==='weekly')x.setDate(x.getDate()+7);else if(freq==='monthly'||freq==='yearly'){const step=freq==='monthly'?1:12;x=new Date(y,m-1+step,1);x.setDate(Math.min(d,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()))}else return '';return dateKey(x)};
+const stats=(s,month)=>s.tx.filter(t=>t.date.startsWith(month)).reduce((a,t)=>{if(t.type==='income')a.income+=t.amount;if(t.type==='expense'){a.expense+=t.amount;a.categories[t.category]=(a.categories[t.category]||0)+t.amount;}return a},{income:0,expense:0,categories:{}});
+const valid=s=>s&&s.version===1&&['accounts','tx','templates','budgets','reminders','categories'].every(k=>Array.isArray(s[k]))&&s.accounts.every(a=>typeof a.id==='string'&&typeof a.name==='string'&&Number.isSafeInteger(a.opening))&&s.tx.every(t=>Number.isSafeInteger(t.amount)&&t.amount>0&&typeof t.date==='string'&&['income','expense','transfer'].includes(t.type)&&(!t.to||s.accounts.some(a=>a.id===t.to))&&(!t.from||s.accounts.some(a=>a.id===t.from)));
+root.Core={blank,cents,balance,total,allocate,dateKey,advance,stats,valid};if(typeof module!=='undefined')module.exports=root.Core;
+})(globalThis);
